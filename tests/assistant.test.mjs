@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import handler from '../netlify/functions/assistant.mjs';
+process.env.ASSISTANT_TOKEN='a'.repeat(48);
+const call=(method,params={},token=process.env.ASSISTANT_TOKEN)=>handler(new Request('https://example.test/assistant',{method:'POST',headers:{authorization:'Bearer '+token},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}));
+test('unauthorized rejected',async()=>assert.equal((await call('tools/list',{},'wrong')).status,401));
+test('initialize',async()=>assert.equal((await (await call('initialize')).json()).result.serverInfo.name,'prometheus-readonly'));
+test('only two read tools',async()=>assert.deepEqual((await (await call('tools/list')).json()).result.tools.map(t=>t.name),['store_summary','find_products']));
+test('write rejected',async()=>assert.equal((await (await call('tools/call',{name:'delete'})).json()).error.code,-32602));
+test('empty query rejected',async()=>assert.equal((await (await call('tools/call',{name:'find_products',arguments:{query:''}})).json()).error.code,-32602));
+test('mock database read',async()=>{process.env.SUPABASE_URL='https://example.test';process.env.SUPABASE_PUBLIC_KEY='sb_publishable_test';const original=globalThis.fetch;globalThis.fetch=async url=>new Response(JSON.stringify(url.includes('/auth/')?{access_token:'test'}:[{revision:2,payload:{products:[{name:'Tea',stock:'0'},{name:'Milk',stock:''}]}}]));try{const r=await (await call('tools/call',{name:'store_summary'})).json();assert.deepEqual(JSON.parse(r.result.content[0].text),{revision:2,products:2,zeroStock:1,unknownStock:1});const f=await (await call('tools/call',{name:'find_products',arguments:{query:'tea'}})).json();assert.equal(JSON.parse(f.result.content[0].text).products[0].name,'Tea')}finally{globalThis.fetch=original}});

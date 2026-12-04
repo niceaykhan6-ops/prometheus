@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: unauthorized rejected
+ok 1 - unauthorized rejected
+  ---
+  duration_ms: 33.168774
+  type: 'test'
+  ...
+# Subtest: initialize
+ok 2 - initialize
+  ---
+  duration_ms: 1.853416
+  type: 'test'
+  ...
+# Subtest: only two read tools
+ok 3 - only two read tools
+  ---
+  duration_ms: 1.847297
+  type: 'test'
+  ...
+# Subtest: write rejected
+ok 4 - write rejected
+  ---
+  duration_ms: 1.058437
+  type: 'test'
+  ...
+# Subtest: empty query rejected
+ok 5 - empty query rejected
+  ---
+  duration_ms: 1.248023
+  type: 'test'
+  ...
+# Subtest: mock database read
+ok 6 - mock database read
+  ---
+  duration_ms: 2.95614
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 138.197166

@@ -1,0 +1,12 @@
+import {applyOperation as apply,stockSummary} from '../functions/lib/assistant-operations.mjs';import assert from 'node:assert/strict';import test from 'node:test';
+const empty={products:[],expenses:[],employees:[],suppliers:[],dailySales:[]};const a={operation_id:'product-test-00001',name:'Тест вода',category:'Вода',unit:'шт',stock:24,cost_kopecks:5000,price_kopecks:8000};const s=apply(empty,'add_product',a);const b={operation_id:'inventory-test-001',product_id:s.products[0].id,quantity:15,note:'Пересчёт'};const e={operation_id:'expense-test-00001',amount_kopecks:500000,category:'Электричество',note:'Тест',month:'2026-12',paid:true};
+test('add product and preserve input',()=>{assert.equal(s.products[0].stock,'24');assert.equal(s.products[0].price,'80');assert.equal(empty.products.length,0)});
+test('stock totals',()=>assert.deepEqual(stockSummary(s),{totals:{'шт':24},unknown:0}));
+test('inventory history and loss',()=>{let p=apply(s,'set_stock',b).products[0];assert.equal(p.stock,'15');assert.equal(p.stockHistory[0].inventoryLoss,45000)});
+test('expense and payment',()=>{let x=apply(s,'add_expense',e).expenses[0];assert.equal(x.amount,500000);assert.equal(x.paid,500000)});
+test('duplicate product',()=>assert.throws(()=>apply(s,'add_product',{...a,operation_id:'product-test-00002'}),/Duplicate/));
+test('repeat expense',()=>assert.throws(()=>apply(apply(s,'add_expense',e),'add_expense',e),/already recorded/));
+test('negative stock',()=>assert.throws(()=>apply(s,'set_stock',{...b,quantity:-1})));
+test('fractional pieces',()=>assert.throws(()=>apply(s,'set_stock',{...b,quantity:1.5})));
+test('invalid expense',()=>assert.throws(()=>apply(s,'add_expense',{...e,amount_kopecks:-1})));
+test('expiry lots blocked',()=>{let x=structuredClone(s);x.products[0].expiryLots=[{qty:2}];assert.throws(()=>apply(x,'set_stock',b),/expiry/)});

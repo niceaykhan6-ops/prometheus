@@ -130,6 +130,27 @@ const catalogV15=[{"id":"catalog-v15-001","code":"0065","name":"Coca-Cola — Cl
 
  const restoreJournal='prometey_restore_journal_v26';
  const restoreKeys=['prometey_products','prometey_employees','prometey_expenses','prometey_suppliers','prometey_theme','prometey_dailySales'];
+ 
+ // Keep the previous value of each changed business collection, independently of cloud sync.
+ const autoBackupPrefix='prometey_auto_previous:';
+ const nativeSet=Storage.prototype.setItem;
+ Storage.prototype.setItem=function(key,value){
+   if(this===localStorage&&restoreKeys.includes(String(key))&&key!=='prometey_theme'){
+     const old=this.getItem(key);
+     if(old!==null&&old!==String(value)){
+       try{nativeSet.call(this,autoBackupPrefix+key,JSON.stringify({created:new Date().toISOString(),value:old}));}
+       catch(e){console.warn('Automatic local backup unavailable',e);alert('Не удалось создать автоматическую копию: память устройства заполнена или недоступна. Скачайте резервную копию.');throw e;}
+     }
+   }
+   return nativeSet.call(this,key,value);
+ };
+ function downloadPreviousCollections(){
+   const data={format:'prometheus-previous-collections',created:new Date().toISOString(),collections:{}};
+   for(const k of restoreKeys){const raw=localStorage.getItem(autoBackupPrefix+k);if(raw)data.collections[k]=JSON.parse(raw);}
+   if(!Object.keys(data.collections).length){alert('Предыдущих версий пока нет.');return;}
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='prometheus-previous-collections.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ }
+ document.addEventListener('click',e=>{if(e.target.id==='previousCollections')downloadPreviousCollections()});
  function recoverRestore(){const raw=localStorage.getItem(restoreJournal);if(!raw)return;const old=JSON.parse(raw);if(!old||Array.isArray(old)||typeof old!=='object'||Object.keys(old).some(k=>!restoreKeys.includes(k)||!(old[k]===null||typeof old[k]==='string')))throw Error('Повреждён журнал восстановления.');for(const [k,v] of Object.entries(old)){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}localStorage.removeItem(restoreJournal);}
 const themeOptions=[["light","Светлая","#E9EFEA","#526F59"],["dark","Тёмная","#252D2B","#A5C3AD"],["green","Шалфей","#E9EFEA","#526F59"],["yellow","Оливковый","#E5E8D8","#737B50"],["teal","Эвкалипт","#E0ECE8","#48766E"],["gray","Графит","#E2E6E8","#53616A"],["blue","Дымчатый","#E4E9EF","#596E8A"],["purple","Лаванда","#E8E2ED","#79688D"],["orange","Песочный","#EDE6D9","#846B59"],["red","Какао","#EBE3DF","#795D53"],["pink","Пыльная роза","#EFE4E7","#875E69"],["sky","Морской","#E1EAED","#496E7A"]];
 const sectionArt={home:'🏠',products:'🧺',sales:'🛒',reports:'📊',finance:'💰',purchases:'🧾',stock:'📦',suppliers:'🚚',inventory:'📋',employees:'👥',settings:'⚙️'};
@@ -241,7 +262,7 @@ function mergeV36(products){const norm=n=>String(n||'').toLowerCase().replace(/�
   else if(state.page==='expiry'){renderExpiry(m)}
   else if(state.page==='stock'){renderStock(m)}
   else if(state.page==='more'){m.innerHTML=`<h2 class="page-title">Ещё</h2><div class="tiles">${[['purchases','🧾','Закупки'],['stock','📦','Склад'],['suppliers','♧','Поставщики'],['inventory','✓','Ревизия'],['analytics','📈','Аналитика товаров'],['employees','♙','Сотрудники'],['settings','⚙','Настройки']].map(([p,i,t])=>`<button class="tile" data-page="${p}"><span>${sectionArt[p]||i}</span>${t}</button>`).join('')}</div>`}
-  else if(state.page==='settings'){m.innerHTML=`<h2 class="page-title">Настройки</h2><button class="secondary" id="settingsDone">← Назад / Готово</button><div class="panel settings-organized"><div class="section-head"><h2>Внешний вид</h2></div><p class="muted small">Текущая тема: ${themeOptions.find(t=>t[0]===state.theme)?.[1]||'Белая'}</p>${themePicker()}<div class="section-head"><h2>Защита приложения</h2></div><button class="secondary" id="pinSettings">Настроить PIN-код</button><button class="secondary" id="pinLock">Заблокировать сейчас</button><div class="section-head"><h2>Данные</h2></div><p class="muted small">На этом этапе товары хранятся в памяти браузера на этом устройстве. Облачную базу можно подключить отдельно.</p><button class="secondary" id="cloudSettings">Облачная база и синхронизация</button><button class="secondary" id="backupBtn">Скачать резервную копию</button><button class="secondary" id="restoreBtn">Восстановить из копии</button><p class="muted small">Копия включает товары, остатки, историю операций, дневную выручку, расходы, поставщиков и сотрудников. PIN не переносится. Файл не зашифрован: храните его в закрытой папке.</p><p class="small" id="backupInfo">${esc(localStorage.getItem("prometey_backup_requested")||"Копия ещё не запрашивалась")}</p><input type="file" id="restoreFile" accept="application/json" hidden></div>`}
+  else if(state.page==='settings'){m.innerHTML=`<h2 class="page-title">Настройки</h2><button class="secondary" id="settingsDone">← Назад / Готово</button><div class="panel settings-organized"><div class="section-head"><h2>Внешний вид</h2></div><p class="muted small">Текущая тема: ${themeOptions.find(t=>t[0]===state.theme)?.[1]||'Белая'}</p>${themePicker()}<div class="section-head"><h2>Защита приложения</h2></div><button class="secondary" id="pinSettings">Настроить PIN-код</button><button class="secondary" id="pinLock">Заблокировать сейчас</button><div class="section-head"><h2>Данные</h2></div><p class="muted small">На этом этапе товары хранятся в памяти браузера на этом устройстве. Облачную базу можно подключить отдельно.</p><button class="secondary" id="cloudSettings">Облачная база и синхронизация</button><button class="secondary" id="backupBtn">Скачать резервную копию</button><button class="secondary" id="previousCollections">Скачать предыдущие версии разделов</button><p class="small muted">Предыдущие версии разделов сохраняются отдельно перед изменениями; это не единая копия базы.</p><button class="secondary" id="restoreBtn">Восстановить из копии</button><p class="muted small">Копия включает товары, остатки, историю операций, дневную выручку, расходы, поставщиков и сотрудников. PIN не переносится. Файл не зашифрован: храните его в закрытой папке.</p><p class="small" id="backupInfo">${esc(localStorage.getItem("prometey_backup_requested")||"Копия ещё не запрашивалась")}</p><input type="file" id="restoreFile" accept="application/json" hidden></div>`}
   else {const names={reports:'Отчёты',finance:'Финансы',purchases:'Закупки',stock:'Склад',suppliers:'Поставщики',inventory:'Ревизия'};m.innerHTML=`<h2 class="page-title">${names[state.page]||'Раздел'}</h2><div class="panel"><div class="notice">Этот раздел предусмотрен в структуре ПРОМЕТЕЙ. Его рабочие операции будут добавлены следующим этапом. Пока не вводи сюда реальные финансовые или складские данные.</div></div>`}
   renderNav();
  }

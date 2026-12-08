@@ -20,7 +20,9 @@ async function upload(){if(busy)return;busy=true;try{if(!await resume()){alert('
 async function downloadAll(){if(busy)return;busy=true;try{
 if(!await resume())throw Error('Нет сохранённого подключения к облаку.');
 const rows=await request('/rest/v1/store_snapshot?select=revision,payload');
-if(rows.length!==1||!valid(rows[0].payload))throw Error('Облачная база недоступна или не прошла проверку.');
+if(!Array.isArray(rows)||rows.length!==1)throw Error('Облачных баз доступно: '+(Array.isArray(rows)?rows.length:'неверный ответ')+'. Проверьте подключение аккаунта.');
+const incoming=rows[0].payload;
+if(!valid(incoming)){const bad=keys.filter(k=>!Array.isArray(incoming?.[k])||!incoming[k].every(r=>r&&typeof r==='object'&&!Array.isArray(r)));throw Error('Проверка облачной базы: '+(bad.length?bad.join(', '):'формат записей или повторяющиеся идентификаторы')+'. Данные телефона не изменены.');}
 const remote=rows[0],local=snapshot();
 if(!confirm('Загрузить актуальную базу из облака? Текущие данные телефона будут сохранены в локальной резервной копии.'))return;
 localStorage.setItem(baseKey()+':before-download',JSON.stringify(local));

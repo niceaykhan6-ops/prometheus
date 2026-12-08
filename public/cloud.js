@@ -44,4 +44,21 @@ const style=document.createElement('style');style.textContent='.settings-organiz
 new MutationObserver(simplifySettings).observe(document.body,{childList:true,subtree:true});simplifySettings();
 
 document.addEventListener('click',e=>{if(e.target.closest('#cloudUpload'))upload()});
+
+let revenuePeriod='7',revenueMode='all';
+function homeRevenue(){const home=document.querySelector('.home-dashboard');if(!home||home.querySelector('#revenueDynamics'))return;const old=[...home.querySelectorAll('.home-chart')].find(el=>el.textContent.includes('Выручка за 7 дней'));if(!old)return;
+const panel=document.createElement('section');panel.className='home-surface home-chart';panel.id='revenueDynamics';old.remove();const hero=home.querySelector('.home-hero');hero.after(panel);
+const fmt=n=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2}).format(n/100);
+function draw(){const all=snapshot().dailySales.filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.day)&&Number.isFinite(r.amount)).sort((a,b)=>a.day.localeCompare(b.day));const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()-Number(revenuePeriod)+1);const day=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');const rows=all.filter(r=>r.day<=day(now)&&(revenuePeriod==='all'||r.day>=day(start)));const val=r=>revenueMode==='card'?Number(r.card||0):revenueMode==='cash'?r.amount-Number(r.card||0):r.amount;const total=rows.reduce((n,r)=>n+val(r),0),max=Math.max(1,...rows.map(val));panel.replaceChildren();
+const heading=document.createElement('h3');heading.textContent='Динамика выручки';panel.append(heading);
+function tabs(items,current,change){const g=document.createElement('div');g.style.cssText='display:flex;gap:5px;margin:10px 0';for(const [v,label] of items){const b=document.createElement('button');b.type='button';b.className=v===current?'primary':'secondary';b.style.cssText='flex:1;min-width:0;padding:8px 3px;font-size:12px;min-height:38px';b.textContent=label;b.setAttribute('aria-pressed',String(v===current));b.onclick=()=>{change(v);draw()};g.append(b)}panel.append(g)}
+tabs([['3','3 дня'],['7','7 дней'],['30','30 дней'],['all','Всё']],revenuePeriod,v=>revenuePeriod=v);
+const sum=document.createElement('div');sum.className='home-total';sum.textContent=fmt(total);panel.append(sum);
+const graph=document.createElement('div');graph.style.cssText='display:flex;gap:8px;overflow-x:auto;align-items:end;padding:12px 0';for(const r of rows){const item=document.createElement('div');item.style.cssText='flex:1 0 42px;min-width:42px;text-align:center;font-size:10px';const b=document.createElement('button');b.type='button';b.style.cssText='display:block;width:100%;min-height:3px;height:'+Math.max(3,Math.round(val(r)/max*110))+'px;background:#527546;border:0;border-radius:5px;padding:0';b.setAttribute('aria-label',r.day+' '+fmt(val(r)));b.onclick=()=>{detail.textContent=r.day+' · '+fmt(val(r))};const label=document.createElement('div');label.textContent=r.day.slice(8)+'.'+r.day.slice(5,7);item.append(b,label);graph.append(item)}panel.append(graph);
+const detail=document.createElement('div');detail.className='small muted';detail.textContent=rows.length?'Нажмите на столбец для суммы':'Нет отчётов за период';panel.append(detail);
+tabs([['all','Общая'],['cash','Наличные'],['card','Безнал']],revenueMode,v=>revenueMode=v);
+const stats=document.createElement('div');stats.className='home-pair';for(const [label,value] of [['Средняя за учтённый день',rows.length?fmt(total/rows.length):'—'],['Лучший день',rows.length?fmt(Math.max(...rows.map(val))):'—'],['Последний отчёт',rows.length?fmt(val(rows.at(-1))):'—'],['К предыдущему отчёту',rows.length>1&&val(rows.at(-2))>0?((val(rows.at(-1))/val(rows.at(-2))-1)*100).toFixed(1)+'%':'—']]){const box=document.createElement('div'),l=document.createElement('div'),v=document.createElement('strong');l.className='small muted';l.textContent=label;v.textContent=value;box.append(l,v);stats.append(box)}stats.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';panel.append(stats)}
+draw();}
+new MutationObserver(homeRevenue).observe(document.body,{childList:true,subtree:true});homeRevenue();
+
 })();
